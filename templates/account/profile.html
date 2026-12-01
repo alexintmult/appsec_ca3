@@ -1,0 +1,32 @@
+{% extends 'account/_layout.html' %}
+{% block title %}Profile{% endblock %}
+{% block account %}
+<h1>Profile</h1>
+<div class="two-col">
+  <form method="post" class="panel stack">
+    <h2>Details</h2>
+    <label>Email <input value="{{ g.user.email }}" disabled></label>
+    <label>Full name <input name="full_name" value="{{ g.user.full_name }}" required></label>
+    <label>Phone <input name="phone" value="{{ g.user.phone }}"></label>
+    <label>Address <textarea name="address" rows="3">{{ g.user.address }}</textarea></label>
+    <button class="btn">Save details</button>
+  </form>
+
+  <div class="stack">
+    <form method="post" action="{{ url_for('change_password') }}" class="panel stack">
+      <h2>Change password</h2>
+      <label>Current password <input type="password" name="current" required></label>
+      <label>New password <input type="password" name="new" required></label>
+      <label>Confirm new password <input type="password" name="confirm" required></label>
+      <button class="btn btn-outline">Update password</button>
+    </form>
+    {% if g.user.role != 'admin' %}
+    <form method="post" action="{{ url_for('delete_account') }}" class="panel stack">
+      <h2>Delete account</h2>
+      <p class="muted small">Removes your profile, saved cards and reviews.</p>
+      <button class="btn btn-outline danger">Delete my account</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

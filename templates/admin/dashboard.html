@@ -1,0 +1,35 @@
+{% extends 'admin/_layout.html' %}
+{% block title %}Admin{% endblock %}
+{% block admin %}
+<h1>Dashboard</h1>
+<div class="stat-grid four">
+  <div class="stat"><span class="muted small">Products</span><strong>{{ stats.products }}</strong></div>
+  <div class="stat"><span class="muted small">Users</span><strong>{{ stats.users }}</strong></div>
+  <div class="stat"><span class="muted small">Orders</span><strong>{{ stats.orders }}</strong></div>
+  <div class="stat"><span class="muted small">Revenue</span><strong>{{ stats.revenue|money }}</strong></div>
+</div>
+<div class="two-col">
+  <div>
+    <h2>Recent orders</h2>
+    <table class="table">
+      <thead><tr><th>#</th><th>Customer</th><th>Status</th><th>Total</th></tr></thead>
+      <tbody>
+      {% for o in recent %}
+        <tr><td>{{ o.id }}</td><td>{{ o.email }}</td><td><span class="status status-{{ o.status|lower }}">{{ o.status }}</span></td><td>{{ o.total|money }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No orders.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>Low stock (&lt; 20)</h2>
+    <table class="table">
+      <thead><tr><th>Product</th><th>Stock</th></tr></thead>
+      <tbody>
+      {% for p in stats.low_stock %}
+        <tr><td><a href="{{ url_for('admin_product_edit', pid=p.id) }}">{{ p.name }}</a></td><td>{{ p.stock }}</td></tr>
+      {% else %}<tr><td colspan="2" class="muted">All good.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% macro garment(p, size='md') -%}
+<div class="tile tile-{{ size }}" style="--c: {{ p.colour }}">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+  {%- if p.category == 'Bottoms' -%}
+    <path d="M32 14h36l4 76H56l-6-48-6 48H28z"/>
+  {%- elif p.category == 'Jackets' -%}
+    <path d="M36 12l14 8 14-8 22 12-6 24-10-4v46H30V44l-10 4-6-24z"/><path d="M50 20v70" class="line"/>
+  {%- elif p.category == 'Knitwear' -%}
+    <path d="M38 14c4 6 20 6 24 0l22 10 6 46-12 2-4-34v52H26V38l-4 34-12-2 6-46z"/><path d="M26 82h48M14 66h10M76 66h10" class="line"/>
+  {%- elif p.category == 'Accessories' -%}
+    <path d="M24 36h52l-4 52H28z"/><path d="M38 36c0-16 24-16 24 0" class="line" fill="none"/>
+  {%- else -%}
+    <path d="M38 14c4 6 20 6 24 0l22 12-8 16-10-6v54H34V36l-10 6-8-16z"/>
+  {%- endif -%}
+  </svg>
+</div>
+{%- endmacro %}
+
+{% macro product_card(p) -%}
+<a class="card" href="{{ url_for('product', pid=p.id) }}">
+  {{ garment(p) }}
+  <div class="card-body">
+    <span class="muted small">{{ p.category }}</span>
+    <h3>{{ p.name }}</h3>
+    <strong>{{ p.price|money }}</strong>
+  </div>
+</a>
+{%- endmacro %}

@@ -1,0 +1,26 @@
+{% extends 'admin/_layout.html' %}
+{% block title %}All orders{% endblock %}
+{% block admin %}
+<h1>All orders</h1>
+<table class="table">
+  <thead><tr><th>#</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr>
+      <td><a href="{{ url_for('order_detail', oid=o.id) }}">{{ o.id }}</a></td>
+      <td>{{ o.created_at[:16] }}</td>
+      <td>{{ o.full_name }}<br><span class="muted small">{{ o.email }}</span></td>
+      <td>{{ o.total|money }}</td>
+      <td>
+        <form method="post" action="{{ url_for('admin_order_status', oid=o.id) }}" class="inline">
+          <select name="status" onchange="this.form.submit()">
+            {% for s in statuses %}<option {{ 'selected' if s == o.status }}>{{ s }}</option>{% endfor %}
+          </select>
+          <noscript><button class="link">Save</button></noscript>
+        </form>
+      </td>
+    </tr>
+  {% else %}<tr><td colspan="5" class="muted">No orders yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

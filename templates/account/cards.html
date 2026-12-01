@@ -1,0 +1,30 @@
+{% extends 'account/_layout.html' %}
+{% block title %}Payment cards{% endblock %}
+{% block account %}
+<div class="row-between">
+  <h1>Payment cards</h1>
+  <a class="btn" href="{{ url_for('card_new') }}">+ Add card</a>
+</div>
+{% if cards %}
+<div class="cards-grid">
+  {% for c in cards %}
+    <div class="pay-card">
+      <div class="row-between"><span>{{ card_brand(c.card_number) }}</span>{% if c.is_default %}<span class="badge">Default</span>{% endif %}</div>
+      <div class="pan">{{ c.card_number|mask }}</div>
+      <div class="row-between small"><span>{{ c.cardholder }}</span><span>{{ '%02d'|format(c.expiry_month) }}/{{ c.expiry_year % 100 }}</span></div>
+      {% if c.nickname %}<div class="small nick">{{ c.nickname }}</div>{% endif %}
+      <div class="card-actions">
+        <a href="{{ url_for('card_edit', cid=c.id) }}">Edit</a>
+        {% if not c.is_default %}
+          <form method="post" action="{{ url_for('card_default', cid=c.id) }}"><button class="link">Make default</button></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('card_delete', cid=c.id) }}"><button class="link danger">Remove</button></form>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% else %}
+  <p class="muted">No saved cards yet.</p>
+{% endif %}
+<p class="muted small">Demo store: use test numbers such as 4242 4242 4242 4242. Never enter a real card.</p>
+{% endblock %}

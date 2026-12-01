@@ -1,0 +1,24 @@
+{% extends 'admin/_layout.html' %}
+{% block title %}{{ 'Edit product' if p and p.id else 'New product' }}{% endblock %}
+{% block admin %}
+<h1>{{ 'Edit product' if p and p.id else 'New product' }}</h1>
+<form method="post" class="panel stack narrow">
+  <label>Name <input name="name" value="{{ p.name if p else '' }}" required></label>
+  <label>Description <textarea name="description" rows="3">{{ p.description if p else '' }}</textarea></label>
+  <div class="row">
+    <label>Category
+      <select name="category">{% for c in categories %}<option {{ 'selected' if p and p.category == c }}>{{ c }}</option>{% endfor %}</select>
+    </label>
+    <label>Price (€) <input name="price" type="number" step="0.01" min="0" value="{{ p.price if p else '' }}" required></label>
+    <label>Stock <input name="stock" type="number" min="0" value="{{ p.stock if p else 0 }}" required></label>
+  </div>
+  <div class="row">
+    <label>Sizes (comma-separated) <input name="sizes" value="{{ p.sizes if p else 'S,M,L' }}"></label>
+    <label>Tile colour <input name="colour" type="color" value="{{ p.colour if p else '#888888' }}"></label>
+  </div>
+  <div class="actions">
+    <button class="btn">Save product</button>
+    <a href="{{ url_for('admin_products') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import product_card %}
+{% block title %}{{ category or 'Shop' }}{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>{{ category or 'Shop all' }}</h1>
+  <span class="muted">{{ products|length }} item{{ '' if products|length == 1 else 's' }}{% if q %} matching “{{ q }}”{% endif %}</span>
+</div>
+<div class="filters">
+  <a href="{{ url_for('shop', q=q) }}" class="chip {{ 'active' if not category }}">All</a>
+  {% for c in categories %}
+    <a href="{{ url_for('shop', category=c, q=q) }}" class="chip {{ 'active' if category == c }}">{{ c }}</a>
+  {% endfor %}
+</div>
+{% if products %}
+  <div class="grid">{% for p in products %}{{ product_card(p) }}{% endfor %}</div>
+{% else %}
+  <p class="empty">No products found.</p>
+{% endif %}
+{% endblock %}

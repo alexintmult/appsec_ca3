@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import product_card %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Autumn / Winter collection</p>
+    <h1>Well-made basics,<br>built to last.</h1>
+    <p class="muted">Natural fibres, honest prices, free returns across Ireland.</p>
+    <a class="btn" href="{{ url_for('shop') }}">Shop the collection</a>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><h2>New in</h2><a href="{{ url_for('shop') }}">View all →</a></div>
+  <div class="grid">
+    {% for p in products %}{{ product_card(p) }}{% endfor %}
+  </div>
+</section>
+{% endblock %}

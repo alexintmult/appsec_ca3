@@ -1,0 +1,36 @@
+{% extends 'admin/_layout.html' %}
+{% block title %}Users{% endblock %}
+{% block admin %}
+<h1>Users</h1>
+<table class="table">
+  <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Joined</th><th>Orders</th><th>Role</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.id }}</td>
+      <td>{{ u.full_name }}</td>
+      <td>{{ u.email }}</td>
+      <td>{{ u.created_at[:10] }}</td>
+      <td>{{ u.order_count }}</td>
+      <td>
+        {% if u.id == g.user.id %}
+          <span class="badge">{{ u.role }} (you)</span>
+        {% else %}
+        <form method="post" action="{{ url_for('admin_user_role', uid=u.id) }}" class="inline">
+          <select name="role" onchange="this.form.submit()">
+            <option {{ 'selected' if u.role == 'customer' }}>customer</option>
+            <option {{ 'selected' if u.role == 'admin' }}>admin</option>
+          </select>
+        </form>
+        {% endif %}
+      </td>
+      <td class="right">
+        {% if u.id != g.user.id %}
+        <form method="post" action="{{ url_for('admin_user_delete', uid=u.id) }}" class="inline"><button class="link danger">Delete</button></form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

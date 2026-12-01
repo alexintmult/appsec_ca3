@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+threadline.db
+.pytest_cache/
+.env

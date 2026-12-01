@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Threadline{% endblock %} · Threadline</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="logo" href="{{ url_for('index') }}">THREAD<span>LINE</span></a>
+    <nav class="main-nav">
+      <a href="{{ url_for('shop') }}">Shop all</a>
+      {% for c in categories %}<a href="{{ url_for('shop', category=c) }}">{{ c }}</a>{% endfor %}
+    </nav>
+    <form class="search" action="{{ url_for('shop') }}">
+      <input name="q" placeholder="Search" value="{{ request.args.get('q', '') }}" aria-label="Search products">
+    </form>
+    <nav class="user-nav">
+      {% if g.user %}
+        {% if g.user.role == 'admin' %}<a href="{{ url_for('admin_dashboard') }}" class="pill">Admin</a>{% endif %}
+        <a href="{{ url_for('account') }}">My Account</a>
+        <a href="{{ url_for('logout') }}">Log out</a>
+      {% else %}
+        <a href="{{ url_for('login') }}">Log in</a>
+        <a href="{{ url_for('register') }}">Register</a>
+      {% endif %}
+      <a href="{{ url_for('cart') }}" class="bag">Bag <span class="count">{{ cart_count }}</span></a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for cat, msg in messages %}<div class="flash flash-{{ cat }}">{{ msg }}</div>{% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>Threadline · v0 baseline · CA3 Application Security project</span>
+    <span>Demo store — synthetic data only. Do not enter real card details.</span>
+  </div>
+</footer>
+</body>
+</html>

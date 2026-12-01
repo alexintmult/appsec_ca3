@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+<h1>Checkout</h1>
+<div class="two-col">
+  <form method="post" class="panel stack">
+    <h2>Shipping</h2>
+    <label>Shipping address <textarea name="address" rows="3" required>{{ g.user.address }}</textarea></label>
+
+    <h2>Payment</h2>
+    {% if cards %}
+      {% for c in cards %}
+        <label class="radio-card">
+          <input type="radio" name="card_id" value="{{ c.id }}" {{ 'checked' if loop.first }}>
+          <span><strong>{{ card_brand(c.card_number) }} {{ c.card_number|mask }}</strong>
+            <span class="muted small">{{ c.nickname }} · exp {{ '%02d'|format(c.expiry_month) }}/{{ c.expiry_year }}</span></span>
+        </label>
+      {% endfor %}
+    {% else %}
+      <p class="muted">You have no saved cards.</p>
+    {% endif %}
+    <a href="{{ url_for('card_new') }}" class="small">+ Add a new card</a>
+    <button class="btn" {{ 'disabled' if not cards }}>Place order · {{ total|money }}</button>
+  </form>
+
+  <div class="panel">
+    <h2>Order summary</h2>
+    {% for l in lines %}
+      <div class="row-between"><span>{{ l.qty }} × {{ l.product.name }} ({{ l.size }})</span><span>{{ l.line_total|money }}</span></div>
+    {% endfor %}
+    <hr>
+    <div class="row-between"><strong>Total</strong><strong>{{ total|money }}</strong></div>
+    <p class="muted small">Demo store: no real payment is taken.</p>
+  </div>
+</div>
+{% endblock %}

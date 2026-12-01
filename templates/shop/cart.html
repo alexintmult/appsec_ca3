@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import garment %}
+{% block title %}Your bag{% endblock %}
+{% block content %}
+<h1>Your bag</h1>
+{% if lines %}
+<form method="post" action="{{ url_for('cart_update') }}" id="cart-form"></form>
+<table class="table">
+  <thead><tr><th>Item</th><th>Size</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr></thead>
+  <tbody>
+  {% for l in lines %}
+    <tr>
+      <td class="item-cell">{{ garment(l.product, 'sm') }} <a href="{{ url_for('product', pid=l.product.id) }}">{{ l.product.name }}</a></td>
+      <td>{{ l.size }}</td>
+      <td>{{ l.product.price|money }}</td>
+      <td><input form="cart-form" class="qty" type="number" min="0" name="qty_{{ l.key }}" value="{{ l.qty }}"></td>
+      <td>{{ l.line_total|money }}</td>
+      <td>
+        <form method="post" action="{{ url_for('cart_remove') }}">
+          <input type="hidden" name="key" value="{{ l.key }}"><button class="link danger">Remove</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td colspan="4" class="right"><strong>Subtotal</strong></td><td colspan="2"><strong>{{ total|money }}</strong></td></tr></tfoot>
+</table>
+<div class="actions">
+  <button form="cart-form" class="btn btn-outline">Update bag</button>
+  <a class="btn" href="{{ url_for('checkout') }}">Checkout</a>
+</div>
+{% else %}
+  <p class="empty">Your bag is empty. <a href="{{ url_for('shop') }}">Start shopping →</a></p>
+{% endif %}
+{% endblock %}

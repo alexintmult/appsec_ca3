@@ -1,0 +1,18 @@
+{% if orders %}
+<table class="table">
+  <thead><tr><th>Order</th><th>Date</th><th>Status</th><th>Card</th><th>Total</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr>
+      <td><a href="{{ url_for('order_detail', oid=o.id) }}">#{{ o.id }}</a></td>
+      <td>{{ o.created_at[:10] }}</td>
+      <td><span class="status status-{{ o.status|lower }}">{{ o.status }}</span></td>
+      <td>•••• {{ o.card_last4 }}</td>
+      <td>{{ o.total|money }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="muted">No orders yet. <a href="{{ url_for('shop') }}">Go shopping →</a></p>
+{% endif %}

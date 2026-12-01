@@ -1,0 +1,28 @@
+{% extends 'account/_layout.html' %}
+{% block title %}Order #{{ order.id }}{% endblock %}
+{% block account %}
+<div class="row-between">
+  <h1>Order #{{ order.id }}</h1>
+  <span class="status status-{{ order.status|lower }}">{{ order.status }}</span>
+</div>
+<p class="muted">Placed {{ order.created_at }} · paid with card •••• {{ order.card_last4 }}</p>
+<table class="table">
+  <thead><tr><th>Item</th><th>Size</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+    <tr><td>{{ i.name }}</td><td>{{ i.size }}</td><td>{{ i.quantity }}</td><td>{{ i.unit_price|money }}</td><td>{{ (i.unit_price * i.quantity)|money }}</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td colspan="4" class="right"><strong>Total</strong></td><td><strong>{{ order.total|money }}</strong></td></tr></tfoot>
+</table>
+<div class="panel">
+  <h3>Shipping to</h3>
+  <p class="pre">{{ order.shipping_address }}</p>
+</div>
+{% if order.status == 'Pending' and order.user_id == g.user.id %}
+  <form method="post" action="{{ url_for('order_cancel', oid=order.id) }}">
+    <button class="btn btn-outline danger">Cancel order</button>
+  </form>
+{% endif %}
+<p><a href="{{ url_for('orders') }}">← All orders</a></p>
+{% endblock %}

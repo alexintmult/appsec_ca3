@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="account-layout">
+  <aside class="side-nav">
+    <p class="muted small">Signed in as<br><strong>{{ g.user.email }}</strong></p>
+    {% set ep = request.endpoint %}
+    <a href="{{ url_for('account') }}" class="{{ 'active' if ep == 'account' }}">Overview</a>
+    <a href="{{ url_for('profile') }}" class="{{ 'active' if ep == 'profile' }}">Profile &amp; password</a>
+    <a href="{{ url_for('cards') }}" class="{{ 'active' if ep in ('cards', 'card_new', 'card_edit') }}">Payment cards</a>
+    <a href="{{ url_for('orders') }}" class="{{ 'active' if ep in ('orders', 'order_detail') }}">Orders</a>
+  </aside>
+  <section class="account-main">{% block account %}{% endblock %}</section>
+</div>
+{% endblock %}

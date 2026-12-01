@@ -1,0 +1,12 @@
+{% extends 'account/_layout.html' %}
+{% block title %}My Account{% endblock %}
+{% block account %}
+<h1>Hi, {{ g.user.full_name.split()[0] }}</h1>
+<div class="stat-grid">
+  <a class="stat" href="{{ url_for('orders') }}"><span class="muted small">Recent orders</span><strong>{{ orders|length }}</strong></a>
+  <a class="stat" href="{{ url_for('cards') }}"><span class="muted small">Saved cards</span><strong>{{ card_count }}</strong></a>
+  <a class="stat" href="{{ url_for('profile') }}"><span class="muted small">Account type</span><strong>{{ g.user.role|capitalize }}</strong></a>
+</div>
+<h2>Latest orders</h2>
+{% include 'account/_orders_table.html' %}
+{% endblock %}

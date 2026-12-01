@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import garment %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('shop') }}">Shop</a> / <a href="{{ url_for('shop', category=p.category) }}">{{ p.category }}</a> / {{ p.name }}</p>
+<div class="product-layout">
+  {{ garment(p, 'lg') }}
+  <div>
+    <h1>{{ p.name }}</h1>
+    <p class="price">{{ p.price|money }}</p>
+    <p>{{ p.description }}</p>
+    {% if p.stock > 0 %}
+    <form method="post" action="{{ url_for('cart_add', pid=p.id) }}" class="stack">
+      <label>Size
+        <select name="size">{% for s in p.sizes.split(',') %}<option>{{ s }}</option>{% endfor %}</select>
+      </label>
+      <label>Quantity <input type="number" name="qty" value="1" min="1" max="{{ p.stock }}"></label>
+      <button class="btn">Add to bag</button>
+    </form>
+    <p class="muted small">{{ p.stock }} in stock</p>
+    {% else %}
+      <p class="flash flash-warning">Sold out</p>
+    {% endif %}
+  </div>
+</div>
+
+<section class="reviews">
+  <h2>Reviews ({{ reviews|length }})</h2>
+  {% for r in reviews %}
+    <div class="review">
+      <div><strong>{{ r.full_name }}</strong> <span class="stars">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span>
+        <span class="muted small">{{ r.created_at[:10] }}</span></div>
+      <p>{{ r.comment }}</p>
+      {% if g.user and (g.user.id == r.user_id or g.user.role == 'admin') %}
+        <form method="post" action="{{ url_for('delete_review', rid=r.id) }}"><button class="link danger">Delete</button></form>
+      {% endif %}
+    </div>
+  {% else %}
+    <p class="muted">No reviews yet.</p>
+  {% endfor %}
+
+  {% if g.user %}
+    <form method="post" class="stack review-form">
+      <h3>Write a review</h3>
+      <label>Rating
+        <select name="rating">{% for i in range(5, 0, -1) %}<option value="{{ i }}">{{ i }} star{{ 's' if i > 1 }}</option>{% endfor %}</select>
+      </label>
+      <label>Comment <textarea name="comment" rows="3"></textarea></label>
+      <button class="btn btn-outline">Post review</button>
+    </form>
+  {% else %}
+    <p><a href="{{ url_for('login', next=request.path) }}">Log in</a> to write a review.</p>
+  {% endif %}
+</section>
+{% endblock %}
