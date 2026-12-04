@@ -20,7 +20,7 @@
   <p class="pre">{{ order.shipping_address }}</p>
 </div>
 {% if order.status == 'Pending' and order.user_id == g.user.id %}
-  <form method="post" action="{{ url_for('order_cancel', oid=order.id) }}">
+  <form method="post" action="{{ url_for('order_cancel', oid=order.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-outline danger">Cancel order</button>
   </form>
 {% endif %}

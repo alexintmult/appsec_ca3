@@ -16,6 +16,11 @@ CREATE TABLE users (
     address       TEXT    DEFAULT '',
     phone         TEXT    DEFAULT '',
     role          TEXT    NOT NULL DEFAULT 'customer',   -- 'customer' | 'admin'
+    -- SEC-01: brute-force protection. Failed logins are counted; after too many
+    -- the account is locked until locked_until (ISO-8601 UTC). Persisted in the
+    -- DB so the lockout survives a server restart.
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until    TEXT,
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -32,14 +37,19 @@ CREATE TABLE products (
 );
 
 -- Saved payment cards (My Account > Payment cards)
+-- SEC-03 (v1): the full PAN is no longer stored in plaintext. It is encrypted
+-- (number_enc) with a key held outside the DB. Only the last 4 digits (card_last4)
+-- and the brand are stored in the clear, for display. The CVV column has been
+-- REMOVED entirely - a CVV must never be stored (PCI DSS Req 3.2).
 CREATE TABLE cards (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     cardholder   TEXT    NOT NULL,
-    card_number  TEXT    NOT NULL,
+    number_enc   TEXT    NOT NULL,              -- Fernet-encrypted full card number
+    card_last4   TEXT    NOT NULL,              -- last 4 digits only (safe to display)
+    brand        TEXT    NOT NULL DEFAULT 'Card',
     expiry_month INTEGER NOT NULL,
     expiry_year  INTEGER NOT NULL,
-    cvv          TEXT    NOT NULL,
     nickname     TEXT    DEFAULT '',
     is_default   INTEGER NOT NULL DEFAULT 0,
     created_at   TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP

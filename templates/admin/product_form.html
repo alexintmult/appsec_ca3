@@ -2,7 +2,7 @@
 {% block title %}{{ 'Edit product' if p and p.id else 'New product' }}{% endblock %}
 {% block admin %}
 <h1>{{ 'Edit product' if p and p.id else 'New product' }}</h1>
-<form method="post" class="panel stack narrow">
+<form method="post" class="panel stack narrow"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Name <input name="name" value="{{ p.name if p else '' }}" required></label>
   <label>Description <textarea name="description" rows="3">{{ p.description if p else '' }}</textarea></label>
   <div class="row">

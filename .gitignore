@@ -5,3 +5,7 @@ venv/
 threadline.db
 .pytest_cache/
 .env
+
+# v1 security: secrets must never be committed
+secret_key.txt
+card_key.key

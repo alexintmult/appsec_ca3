@@ -5,6 +5,8 @@ import sqlite3
 
 from flask import current_app, g
 
+import security
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -64,10 +66,12 @@ SEED_PRODUCTS = [
     ("Ribbed Beanie", "Soft ribbed beanie in recycled wool.", "Accessories", 18.00, "One Size", 150, "#3f6b5c"),
 ]
 
+# SEC-03: seed cards are stored the same way as user-entered ones - the number
+# is encrypted and the CVV is discarded (there is no CVV column any more).
 SEED_CARDS = [
-    # user email, cardholder, number, exp month, exp year, cvv, nickname, default
-    ("alice@threadline.test", "Alice Murphy", "4242424242424242", 8, 2028, "123", "Personal Visa", 1),
-    ("bob@threadline.test", "Bob Kelly", "5555555555554444", 3, 2029, "456", "Work Mastercard", 1),
+    # user email, cardholder, number, exp month, exp year, nickname, default
+    ("alice@threadline.test", "Alice Murphy", "4242424242424242", 8, 2028, "Personal Visa", 1),
+    ("bob@threadline.test", "Bob Kelly", "5555555555554444", 3, 2029, "Work Mastercard", 1),
 ]
 
 
@@ -82,12 +86,12 @@ def seed_db(db):
             "INSERT INTO products (name, description, category, price, sizes, stock, colour) VALUES (?, ?, ?, ?, ?, ?, ?)",
             p,
         )
-    for email, holder, num, mm, yy, cvv, nick, default in SEED_CARDS:
+    for email, holder, num, mm, yy, nick, default in SEED_CARDS:
         uid = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()["id"]
         db.execute(
-            "INSERT INTO cards (user_id, cardholder, card_number, expiry_month, expiry_year, cvv, nickname, is_default) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (uid, holder, num, mm, yy, cvv, nick, default),
+            "INSERT INTO cards (user_id, cardholder, number_enc, card_last4, brand, expiry_month, expiry_year, nickname, is_default) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (uid, holder, security.encrypt_number(num), security.last4(num), security.card_brand(num), mm, yy, nick, default),
         )
     # One past order for Alice so My Account > Orders isn't empty
     alice = db.execute("SELECT id, address FROM users WHERE email = 'alice@threadline.test'").fetchone()

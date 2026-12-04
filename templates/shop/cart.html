@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Your bag</h1>
 {% if lines %}
-<form method="post" action="{{ url_for('cart_update') }}" id="cart-form"></form>
+<form method="post" action="{{ url_for('cart_update') }}" id="cart-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
 <table class="table">
   <thead><tr><th>Item</th><th>Size</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr></thead>
   <tbody>
@@ -16,7 +16,7 @@
       <td><input form="cart-form" class="qty" type="number" min="0" name="qty_{{ l.key }}" value="{{ l.qty }}"></td>
       <td>{{ l.line_total|money }}</td>
       <td>
-        <form method="post" action="{{ url_for('cart_remove') }}">
+        <form method="post" action="{{ url_for('cart_remove') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="key" value="{{ l.key }}"><button class="link danger">Remove</button>
         </form>
       </td>

@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Checkout</h1>
 <div class="two-col">
-  <form method="post" class="panel stack">
+  <form method="post" class="panel stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <h2>Shipping</h2>
     <label>Shipping address <textarea name="address" rows="3" required>{{ g.user.address }}</textarea></label>
 
@@ -12,7 +12,7 @@
       {% for c in cards %}
         <label class="radio-card">
           <input type="radio" name="card_id" value="{{ c.id }}" {{ 'checked' if loop.first }}>
-          <span><strong>{{ card_brand(c.card_number) }} {{ c.card_number|mask }}</strong>
+          <span><strong>{{ c.brand }} •••• {{ c.card_last4 }}</strong>
             <span class="muted small">{{ c.nickname }} · exp {{ '%02d'|format(c.expiry_month) }}/{{ c.expiry_year }}</span></span>
         </label>
       {% endfor %}

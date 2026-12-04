@@ -18,7 +18,7 @@
       <td>{{ p.stock }}</td>
       <td class="right nowrap">
         <a href="{{ url_for('admin_product_edit', pid=p.id) }}">Edit</a>
-        <form method="post" action="{{ url_for('admin_product_delete', pid=p.id) }}" class="inline">
+        <form method="post" action="{{ url_for('admin_product_delete', pid=p.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="link danger">Delete</button>
         </form>
       </td>

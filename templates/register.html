@@ -3,7 +3,7 @@
 {% block content %}
 <div class="auth panel">
   <h1>Create an account</h1>
-  <form method="post" class="stack">
+  <form method="post" class="stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Full name <input name="full_name" value="{{ full_name or '' }}" required></label>
     <label>Email <input type="email" name="email" value="{{ email or '' }}" required></label>
     <label>Password <input type="password" name="password" required></label>

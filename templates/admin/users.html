@@ -16,7 +16,7 @@
         {% if u.id == g.user.id %}
           <span class="badge">{{ u.role }} (you)</span>
         {% else %}
-        <form method="post" action="{{ url_for('admin_user_role', uid=u.id) }}" class="inline">
+        <form method="post" action="{{ url_for('admin_user_role', uid=u.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <select name="role" onchange="this.form.submit()">
             <option {{ 'selected' if u.role == 'customer' }}>customer</option>
             <option {{ 'selected' if u.role == 'admin' }}>admin</option>
@@ -26,7 +26,7 @@
       </td>
       <td class="right">
         {% if u.id != g.user.id %}
-        <form method="post" action="{{ url_for('admin_user_delete', uid=u.id) }}" class="inline"><button class="link danger">Delete</button></form>
+        <form method="post" action="{{ url_for('admin_user_delete', uid=u.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link danger">Delete</button></form>
         {% endif %}
       </td>
     </tr>

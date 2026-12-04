@@ -8,15 +8,18 @@ for the v1 security work.
 Run:   python app.py          (creates threadline.db with demo data on first run)
 Reset: flask --app app init-db
 """
+import hmac
 import os
-from datetime import date
+import secrets
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 
 from flask import (
-    Flask, abort, flash, g, redirect, render_template, request, session, url_for,
+    Flask, abort, current_app, flash, g, redirect, render_template, request, session, url_for,
 )
 
 import db as database
+import security
 from db import get_db, hash_password
 
 CATEGORIES = ["Tops", "Bottoms", "Jackets", "Knitwear", "Accessories"]
@@ -26,8 +29,25 @@ ORDER_STATUSES = ["Pending", "Shipped", "Delivered", "Cancelled"]
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.update(
-        SECRET_KEY="dev-secret-key",
+        # SEC-04: secret key is generated at random on first run (file/env),
+        # not the hard-coded "dev-secret-key" used in v0.
+        SECRET_KEY=security.load_or_create_secret_key(),
         DATABASE=os.path.join(app.root_path, "threadline.db"),
+        # SEC-04: session cookie hardening.
+        SESSION_COOKIE_HTTPONLY=True,     # JS cannot read the cookie (anti-XSS theft)
+        SESSION_COOKIE_SAMESITE="Lax",    # cookie not sent on cross-site POSTs (anti-CSRF)
+        # Secure = cookie only sent over HTTPS. On by default; modern browsers treat
+        # 127.0.0.1/localhost as a secure context so it still works for the local demo.
+        # If a browser ever drops the cookie over plain HTTP, run with
+        # THREADLINE_SECURE_COOKIES=0 to disable just this flag.
+        SESSION_COOKIE_SECURE=os.environ.get("THREADLINE_SECURE_COOKIES", "1") != "0",
+        # SEC-04: inactivity timeout. Sliding window - the cookie is refreshed on
+        # each request, so the session expires this long after the LAST activity.
+        PERMANENT_SESSION_LIFETIME=timedelta(minutes=int(os.environ.get("THREADLINE_SESSION_MINUTES", "15"))),
+        SESSION_REFRESH_EACH_REQUEST=True,
+        # SEC-01: brute-force lockout thresholds.
+        LOGIN_MAX_FAILS=int(os.environ.get("THREADLINE_LOGIN_MAXFAILS", "5")),
+        LOGIN_LOCK_MINUTES=int(os.environ.get("THREADLINE_LOCK_MINUTES", "15")),
     )
     if test_config:
         app.config.update(test_config)
@@ -66,21 +86,29 @@ def admin_required(view):
     def wrapped(*args, **kwargs):
         if g.user is None:
             return redirect(url_for("login", next=request.path))
-        if session.get("role") != "admin":
+        # SEC-02: authorise against the CURRENT role from the database (g.user is
+        # reloaded from the DB every request), not a role cached in the session.
+        # A user demoted from admin is therefore denied immediately, without
+        # having to wait for their session to end. Deny-by-default.
+        if g.user["role"] != "admin":
             abort(403)
         return view(*args, **kwargs)
     return wrapped
 
 
-def card_brand(number):
-    n = number or ""
-    if n.startswith("4"):
-        return "Visa"
-    if n[:2] in {"51", "52", "53", "54", "55"} or n[:4].isdigit() and 2221 <= int(n[:4] or 0) <= 2720:
-        return "Mastercard"
-    if n[:2] in {"34", "37"}:
-        return "Amex"
-    return "Card"
+def _lock_remaining_minutes(user):
+    """SEC-01: minutes remaining on an account lock, or 0 if not locked."""
+    locked_until = user["locked_until"]
+    if not locked_until:
+        return 0
+    try:
+        until = datetime.fromisoformat(locked_until)
+    except (ValueError, TypeError):
+        return 0
+    now = datetime.now(timezone.utc)
+    if until > now:
+        return int((until - now).total_seconds() // 60) + 1
+    return 0
 
 
 def get_cart():
@@ -105,6 +133,19 @@ def cart_lines():
     return lines, round(total, 2)
 
 
+# ----------------------------------------------------------------------- CSRF
+# SEC-04: Synchronizer Token Pattern. A random token is stored in the session
+# and must be echoed back by every state-changing request (POST). Requests with
+# a missing or non-matching token are rejected before any handler runs.
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
+
+
+def generate_csrf():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(32)
+    return session["csrf_token"]
+
+
 def register_helpers(app):
     @app.before_request
     def load_user():
@@ -113,13 +154,22 @@ def register_helpers(app):
         if uid is not None:
             g.user = get_db().execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
 
+    @app.before_request
+    def csrf_protect():
+        if request.method in SAFE_METHODS:
+            return
+        sent = request.form.get("csrf_token") or request.headers.get("X-CSRFToken", "")
+        expected = session.get("csrf_token", "")
+        if not expected or not hmac.compare_digest(str(sent), str(expected)):
+            abort(400, description="Invalid or missing CSRF token.")
+
     @app.context_processor
     def inject_globals():
         cart = session.get("cart", {})
         return {
             "cart_count": sum(cart.values()),
             "categories": CATEGORIES,
-            "card_brand": card_brand,
+            "csrf_token": generate_csrf,   # used as {{ csrf_token() }} in forms
         }
 
     @app.template_filter("money")
@@ -137,6 +187,11 @@ def register_helpers(app):
     @app.errorhandler(404)
     def not_found(_e):
         return render_template("error.html", code=404, message="We couldn't find that page."), 404
+
+    @app.errorhandler(400)
+    def bad_request(e):  # SEC-04: shown when a CSRF token is missing/invalid
+        msg = getattr(e, "description", "Bad request.")
+        return render_template("error.html", code=400, message=msg), 400
 
 
 # ====================================================================== routes
@@ -236,27 +291,56 @@ def register_routes(app):
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if request.method == "POST":
+            db = get_db()
             email = request.form.get("email", "").strip().lower()
             pw = request.form.get("password", "")
-            user = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-            if user is None:
-                flash("No account found with that email.", "danger")
-            elif user["password_hash"] != hash_password(pw):
-                flash("Incorrect password.", "danger")
-            else:
-                cart = session.get("cart", {})
-                session["user_id"] = user["id"]
-                session["role"] = user["role"]
-                session["cart"] = cart
-                flash(f"Welcome back, {user['full_name'].split()[0]}!", "success")
-                return redirect(request.args.get("next") or url_for("index"))
-            return render_template("login.html", email=email)
+            user = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            max_fails = current_app.config["LOGIN_MAX_FAILS"]
+            lock_minutes = current_app.config["LOGIN_LOCK_MINUTES"]
+
+            # SEC-01: if the account is currently locked, reject before checking
+            # the password (so a correct guess during lockout still fails).
+            if user is not None:
+                remaining = _lock_remaining_minutes(user)
+                if remaining:
+                    flash(f"Too many failed attempts. This account is locked for about {remaining} more minute(s).", "danger")
+                    return render_template("login.html", email=email)
+
+            if user is None or user["password_hash"] != hash_password(pw):
+                # SEC-01: count the failed attempt against a real account and lock
+                # it once the threshold is reached. Message is generic so it does
+                # not reveal whether the email exists (anti-enumeration).
+                if user is not None:
+                    fails = user["failed_attempts"] + 1
+                    if fails >= max_fails:
+                        locked_until = (datetime.now(timezone.utc) + timedelta(minutes=lock_minutes)).isoformat()
+                        db.execute("UPDATE users SET failed_attempts = ?, locked_until = ? WHERE id = ?",
+                                   (fails, locked_until, user["id"]))
+                        db.commit()
+                        flash(f"Too many failed attempts. This account is locked for {lock_minutes} minutes.", "danger")
+                        return render_template("login.html", email=email)
+                    db.execute("UPDATE users SET failed_attempts = ? WHERE id = ?", (fails, user["id"]))
+                    db.commit()
+                flash("Invalid email or password.", "danger")
+                return render_template("login.html", email=email)
+
+            # success: SEC-01 reset the counter, SEC-04 rotate + make permanent
+            db.execute("UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?", (user["id"],))
+            db.commit()
+            cart = session.get("cart", {})
+            session.clear()
+            session.permanent = True
+            session["user_id"] = user["id"]
+            session["cart"] = cart
+            flash(f"Welcome back, {user['full_name'].split()[0]}!", "success")
+            return redirect(request.args.get("next") or url_for("index"))
         return render_template("login.html")
 
-    @app.route("/logout")
+    # SEC-04: logout is now POST-only (so it can't be triggered by a cross-site
+    # GET or an <img> tag) and clears the ENTIRE session, not just a few keys.
+    @app.route("/logout", methods=["POST"])
     def logout():
-        session.pop("user_id", None)
-        session.pop("role", None)
+        session.clear()
         flash("You have been logged out.", "info")
         return redirect(url_for("index"))
 
@@ -326,7 +410,7 @@ def register_routes(app):
                         return redirect(url_for("cart"))
                 cur = db.execute(
                     "INSERT INTO orders (user_id, card_id, card_last4, shipping_address, total) VALUES (?, ?, ?, ?, ?)",
-                    (g.user["id"], card["id"], card["card_number"][-4:], address, total),
+                    (g.user["id"], card["id"], card["card_last4"], address, total),  # SEC-03: last4 read from column, no PAN needed
                 )
                 oid = cur.lastrowid
                 for line in lines:
@@ -412,20 +496,33 @@ def register_routes(app):
         ).fetchall()
         return render_template("account/cards.html", cards=rows)
 
-    def _read_card_form():
+    def _read_card_form(require_number=True):
+        """Read and validate the card form.
+
+        SEC-03: the CVV is read for format validation only and is deliberately
+        NOT returned for storage. On edit, the card number may be left blank to
+        keep the existing (encrypted) number - the plaintext PAN is never sent
+        back to the browser, so there is nothing to re-submit.
+        """
         f = request.form
         data = {
             "cardholder": f.get("cardholder", "").strip(),
             "card_number": f.get("card_number", "").replace(" ", "").replace("-", ""),
             "expiry_month": f.get("expiry_month", ""),
             "expiry_year": f.get("expiry_year", ""),
-            "cvv": f.get("cvv", "").strip(),
             "nickname": f.get("nickname", "").strip(),
         }
-        if not all([data["cardholder"], data["card_number"], data["expiry_month"], data["expiry_year"], data["cvv"]]):
-            return data, "Please fill in all card fields."
-        if not data["card_number"].isdigit():
-            return data, "Card number must contain digits only."
+        cvv = f.get("cvv", "").strip()  # validated below, then discarded
+        if not all([data["cardholder"], data["expiry_month"], data["expiry_year"]]):
+            return data, "Please fill in cardholder and expiry."
+        number_given = bool(data["card_number"])
+        if require_number and not number_given:
+            return data, "Please enter the card number."
+        if number_given:
+            if not data["card_number"].isdigit() or not (12 <= len(data["card_number"]) <= 19):
+                return data, "Card number must be 12-19 digits."
+            if not (cvv.isdigit() and 3 <= len(cvv) <= 4):
+                return data, "CVV must be 3 or 4 digits."
         try:
             data["expiry_month"] = int(data["expiry_month"])
             data["expiry_year"] = int(data["expiry_year"])
@@ -437,17 +534,19 @@ def register_routes(app):
     @login_required
     def card_new():
         if request.method == "POST":
-            data, error = _read_card_form()
+            data, error = _read_card_form(require_number=True)
             if error:
                 flash(error, "danger")
                 return render_template("account/card_form.html", card=data, years=_years())
             db = get_db()
             has_cards = db.execute("SELECT COUNT(*) FROM cards WHERE user_id = ?", (g.user["id"],)).fetchone()[0]
+            # SEC-03: store the encrypted PAN + last4 + brand. CVV is never stored.
             db.execute(
-                "INSERT INTO cards (user_id, cardholder, card_number, expiry_month, expiry_year, cvv, nickname, is_default) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (g.user["id"], data["cardholder"], data["card_number"], data["expiry_month"],
-                 data["expiry_year"], data["cvv"], data["nickname"], 0 if has_cards else 1),
+                "INSERT INTO cards (user_id, cardholder, number_enc, card_last4, brand, expiry_month, expiry_year, nickname, is_default) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (g.user["id"], data["cardholder"], security.encrypt_number(data["card_number"]),
+                 security.last4(data["card_number"]), security.card_brand(data["card_number"]),
+                 data["expiry_month"], data["expiry_year"], data["nickname"], 0 if has_cards else 1),
             )
             db.commit()
             flash("Card saved.", "success")
@@ -462,16 +561,25 @@ def register_routes(app):
         if card is None:
             abort(404)
         if request.method == "POST":
-            data, error = _read_card_form()
+            # On edit the number is optional (blank = keep existing encrypted PAN).
+            data, error = _read_card_form(require_number=False)
             if error:
                 flash(error, "danger")
-                return render_template("account/card_form.html", card=data, years=_years(), cid=cid)
-            db.execute(
-                "UPDATE cards SET cardholder = ?, card_number = ?, expiry_month = ?, expiry_year = ?, cvv = ?, nickname = ? "
-                "WHERE id = ? AND user_id = ?",
-                (data["cardholder"], data["card_number"], data["expiry_month"], data["expiry_year"],
-                 data["cvv"], data["nickname"], cid, g.user["id"]),
-            )
+                return render_template("account/card_form.html", card=card, years=_years(), cid=cid)
+            if data["card_number"]:  # a new number was entered -> re-encrypt
+                db.execute(
+                    "UPDATE cards SET cardholder = ?, number_enc = ?, card_last4 = ?, brand = ?, "
+                    "expiry_month = ?, expiry_year = ?, nickname = ? WHERE id = ? AND user_id = ?",
+                    (data["cardholder"], security.encrypt_number(data["card_number"]),
+                     security.last4(data["card_number"]), security.card_brand(data["card_number"]),
+                     data["expiry_month"], data["expiry_year"], data["nickname"], cid, g.user["id"]),
+                )
+            else:  # keep stored number, update the other fields only
+                db.execute(
+                    "UPDATE cards SET cardholder = ?, expiry_month = ?, expiry_year = ?, nickname = ? "
+                    "WHERE id = ? AND user_id = ?",
+                    (data["cardholder"], data["expiry_month"], data["expiry_year"], data["nickname"], cid, g.user["id"]),
+                )
             db.commit()
             flash("Card updated.", "success")
             return redirect(url_for("cards"))

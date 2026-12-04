@@ -10,7 +10,7 @@
     <p class="price">{{ p.price|money }}</p>
     <p>{{ p.description }}</p>
     {% if p.stock > 0 %}
-    <form method="post" action="{{ url_for('cart_add', pid=p.id) }}" class="stack">
+    <form method="post" action="{{ url_for('cart_add', pid=p.id) }}" class="stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Size
         <select name="size">{% for s in p.sizes.split(',') %}<option>{{ s }}</option>{% endfor %}</select>
       </label>
@@ -32,7 +32,7 @@
         <span class="muted small">{{ r.created_at[:10] }}</span></div>
       <p>{{ r.comment }}</p>
       {% if g.user and (g.user.id == r.user_id or g.user.role == 'admin') %}
-        <form method="post" action="{{ url_for('delete_review', rid=r.id) }}"><button class="link danger">Delete</button></form>
+        <form method="post" action="{{ url_for('delete_review', rid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link danger">Delete</button></form>
       {% endif %}
     </div>
   {% else %}
@@ -40,7 +40,7 @@
   {% endfor %}
 
   {% if g.user %}
-    <form method="post" class="stack review-form">
+    <form method="post" class="stack review-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h3>Write a review</h3>
       <label>Rating
         <select name="rating">{% for i in range(5, 0, -1) %}<option value="{{ i }}">{{ i }} star{{ 's' if i > 1 }}</option>{% endfor %}</select>

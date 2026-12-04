@@ -2,9 +2,16 @@
 {% block title %}{{ 'Edit card' if cid else 'Add card' }}{% endblock %}
 {% block account %}
 <h1>{{ 'Edit card' if cid else 'Add a card' }}</h1>
-<form method="post" class="panel stack narrow">
+<form method="post" class="panel stack narrow"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Name on card <input name="cardholder" value="{{ card.cardholder if card else g.user.full_name }}" required></label>
-  <label>Card number <input name="card_number" inputmode="numeric" value="{{ card.card_number if card else '' }}" placeholder="4242 4242 4242 4242" required></label>
+  {% if cid %}
+    {# SEC-03: never render the stored number. Show last 4 only; leave blank to keep it. #}
+    <p class="muted small">Current card: {{ card.brand }} •••• {{ card.card_last4 }}</p>
+    <label>New card number <span class="muted small">(leave blank to keep current)</span>
+      <input name="card_number" inputmode="numeric" placeholder="Enter a new number to replace it"></label>
+  {% else %}
+    <label>Card number <input name="card_number" inputmode="numeric" placeholder="4242 4242 4242 4242" required></label>
+  {% endif %}
   <div class="row">
     <label>Expiry month
       <select name="expiry_month">{% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if card and card.expiry_month|int == m }}>{{ '%02d'|format(m) }}</option>{% endfor %}</select>
@@ -12,7 +19,8 @@
     <label>Expiry year
       <select name="expiry_year">{% for y in years %}<option {{ 'selected' if card and card.expiry_year|int == y }}>{{ y }}</option>{% endfor %}</select>
     </label>
-    <label>CVV <input name="cvv" value="{{ card.cvv if card else '' }}" size="4" required></label>
+    {# SEC-03: CVV is entered fresh each time and never stored or pre-filled. #}
+    <label>CVV <input name="cvv" size="4" placeholder="{{ '•••' if cid else '123' }}" {{ '' if cid else 'required' }}></label>
   </div>
   <label>Nickname (optional) <input name="nickname" value="{{ card.nickname if card else '' }}" placeholder="e.g. Personal Visa"></label>
   <div class="actions">
