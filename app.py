@@ -162,6 +162,18 @@ def register_helpers(app):
         expected = session.get("csrf_token", "")
         if not expected or not hmac.compare_digest(str(sent), str(expected)):
             abort(400, description="Invalid or missing CSRF token.")
+        @app.after_request
+        
+    def set_security_headers(resp):
+        resp.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; object-src 'none'; base-uri 'self'; "
+            "form-action 'self'; frame-ancestors 'none'"
+        )
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        return resp
 
     @app.context_processor
     def inject_globals():
