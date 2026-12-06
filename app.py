@@ -162,13 +162,24 @@ def register_helpers(app):
         expected = session.get("csrf_token", "")
         if not expected or not hmac.compare_digest(str(sent), str(expected)):
             abort(400, description="Invalid or missing CSRF token.")
-        @app.after_request
-        
+
+    @app.after_request
     def set_security_headers(resp):
+        # DAST (OWASP ZAP) remediation - security response headers on every page:
+        #  * Content-Security-Policy  -> fixes "CSP Header Not Set"
+        #  * frame-ancestors 'none' + X-Frame-Options: DENY -> fixes "Missing
+        #    Anti-clickjacking Header" (page cannot be framed -> no clickjacking)
+        # style-src allows 'unsafe-inline' because product tiles set their colour
+        # with an inline style; scripts stay strict ('self' only).
         resp.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; object-src 'none'; base-uri 'self'; "
-            "form-action 'self'; frame-ancestors 'none'"
+            "default-src 'self'; "
+            "script-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "form-action 'self'; "
+            "frame-ancestors 'none'"
         )
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["X-Content-Type-Options"] = "nosniff"
