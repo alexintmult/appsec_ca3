@@ -790,4 +790,8 @@ def _years():
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Bandit B201 fix: never hard-code debug=True. The Werkzeug debugger allows
+    # arbitrary code execution, so debug is OFF by default and only enabled when
+    # a developer explicitly opts in locally via THREADLINE_DEBUG=1.
+    debug = os.environ.get("THREADLINE_DEBUG", "0") == "1"
+    app.run(debug=debug)
